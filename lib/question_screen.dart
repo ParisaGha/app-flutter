@@ -1,12 +1,14 @@
 
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'question_bank.dart';
 import 'question_bank_en.dart';
 import 'role_reveal_screen.dart';
+import 'round_deck.dart';
+import 'party_ads.dart';
+import 'party_store.dart';
+import 'party_theme_pack.dart';
 import 'round_exit_button.dart';
 
 class QuestionScreen extends StatefulWidget {
@@ -42,7 +44,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
   final Map<String, String> _answers = {};
 
   int _currentPlayerIndex = 0;
-  int _questionIndex = 0;
+  String _question = '';
 
   bool _isReady = false;
   bool _finished = false;
@@ -57,14 +59,6 @@ class _QuestionScreenState extends State<QuestionScreen> {
     return isGerman ? de : en;
   }
 
-  String get _question {
-    if (isGerman) {
-      return QuestionBank.questions[_questionIndex];
-    }
-
-    return QuestionBankEn.questions[_questionIndex];
-  }
-
   @override
   void initState() {
     super.initState();
@@ -74,10 +68,13 @@ class _QuestionScreenState extends State<QuestionScreen> {
   // Sprache laden und eine noch unbenutzte Frage auswählen.
   Future<void> _initializeRound() async {
     try {
-      final totalQuestions = QuestionBank.questions.length;
+      await PartyAds.showBetweenRounds();
+      if (!mounted) return;
+      final standardQuestions = QuestionBank.questions.length;
+      final totalQuestions = standardQuestions + (PartyStore.hasFriendsPack ? friendsQuestions.length : 0);
 
       if (totalQuestions == 0 ||
-          QuestionBankEn.questions.length != totalQuestions) {
+          QuestionBankEn.questions.length != standardQuestions) {
         throw StateError(
           'Die deutsche und englische Fragenbank '
           'müssen gleich viele Fragen enthalten.',
@@ -87,56 +84,19 @@ class _QuestionScreenState extends State<QuestionScreen> {
       final savedLanguage =
           await _prefs.getString('language');
 
-      final savedIds =
-          await _prefs.getStringList(_usedQuestionsKey) ?? [];
-
-      // Bereits verwendete Fragen einlesen.
-      final usedIds = <int>{};
-
-      for (final id in savedIds) {
-        final parsedId = int.tryParse(id);
-
-        if (parsedId != null &&
-            parsedId >= 0 &&
-            parsedId < totalQuestions) {
-          usedIds.add(parsedId);
-        }
-      }
-
-      // Wenn alle Fragen verwendet wurden,
-      // startet automatisch ein neuer Durchlauf.
-      if (usedIds.length >= totalQuestions) {
-        usedIds.clear();
-      }
-
-      // Alle noch nicht verwendeten Fragen sammeln.
-      final availableIds = <int>[];
-
-      for (int i = 0; i < totalQuestions; i++) {
-        if (!usedIds.contains(i)) {
-          availableIds.add(i);
-        }
-      }
-
-      // Zufällige neue Frage auswählen.
-      final random = Random();
-
-      final selectedIndex =
-          availableIds[random.nextInt(availableIds.length)];
-
-      // Frage sofort als benutzt speichern.
-      usedIds.add(selectedIndex);
-
-      await _prefs.setStringList(
+      final selectedIndex = await RoundDeck(
         _usedQuestionsKey,
-        usedIds.map((id) => id.toString()).toList(),
-      );
+        preferences: _prefs,
+      ).draw(List<int>.generate(totalQuestions, (index) => index), (index) => index.toString());
 
       if (!mounted) return;
 
       setState(() {
         _language = savedLanguage == 'en' ? 'en' : 'de';
-        _questionIndex = selectedIndex;
+        _question = selectedIndex < standardQuestions
+            ? (isGerman ? QuestionBank.questions : QuestionBankEn.questions)[selectedIndex]
+            : _translate(friendsQuestions[selectedIndex - standardQuestions].$1,
+                         friendsQuestions[selectedIndex - standardQuestions].$2);
         _isLoading = false;
         _loadError = null;
       });

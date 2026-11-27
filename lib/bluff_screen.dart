@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'question_screen.dart';
+import 'party_account.dart';
+import 'party_ads.dart';
 import 'round_exit_button.dart';
 
 class BluffScreen extends StatefulWidget {
@@ -42,6 +44,7 @@ class _BluffScreenState extends State<BluffScreen> {
   late final List<String> _remainingPlayers;
   final List<String> _eliminatedPlayers = [];
 
+  final _roundId = PartyAccount.newRoundId();
   bool _finished = false;
   bool _isLoading = true;
   String _language = 'de';
@@ -188,6 +191,12 @@ class _BluffScreenState extends State<BluffScreen> {
       // Identität bis zum Finale geheim halten.
       if (_remainingPlayers.length == 1) {
         _finished = true;
+        PartyAds.completedRound();
+        final last = _remainingPlayers.first;
+        PartyAccount.record(_roundId, 'bluff', widget.players,
+          last == widget.realOne ? widget.judges : [last],
+          specialRoles: widget.judges, eliminated: _eliminatedPlayers,
+        );
       }
     });
   }

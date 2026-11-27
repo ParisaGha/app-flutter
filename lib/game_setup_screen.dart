@@ -1,6 +1,9 @@
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'game_style.dart';
+import 'party_account.dart';
+import 'round_roster_button.dart';
 import 'question_screen.dart';
 
 class GameSetupScreen extends StatefulWidget {
@@ -13,11 +16,11 @@ class GameSetupScreen extends StatefulWidget {
 class _GameSetupScreenState extends State<GameSetupScreen> {
   final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
 
-  List<String> _players = [];
   Set<String> _selectedPlayers = {};
 
   int _judgeCount = 1;
   bool _isLoading = true;
+  bool _loadFailed = false;
   String _language = 'de';
 
   bool get isGerman => _language == 'de';
@@ -45,28 +48,35 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
 
   // Gespeicherte Spieler und Sprache laden
   Future<void> _loadData() async {
-    final savedPlayers =
-        await _prefs.getStringList('players') ?? [];
+    try {
+      final saved = await PartyAccount.playerNames();
+      final savedPlayers = saved.take(20).toList();
 
-    final savedLanguage =
-        await _prefs.getString('language');
+      final savedLanguage =
+          await _prefs.getString('language');
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    setState(() {
-      _players = savedPlayers;
-      _selectedPlayers = savedPlayers.toSet();
-      _language = savedLanguage == 'en' ? 'en' : 'de';
+      setState(() {
+        _selectedPlayers = PartyAccount.client == null
+            ? savedPlayers.toSet()
+            : savedPlayers.take(1).toSet();
+        _language = savedLanguage == 'en' ? 'en' : 'de';
 
-      // Judge-Anzahl passend zur Spielerzahl begrenzen
-      final maximum = _calculateMaxJudges(savedPlayers.length);
+        // Judge-Anzahl passend zur Spielerzahl begrenzen
+        final maximum = _calculateMaxJudges(_selectedPlayers.length);
 
-      _judgeCount = _recommendedJudges(
-        savedPlayers.length,
-      ).clamp(1, maximum);
+        _judgeCount = _recommendedJudges(
+          _selectedPlayers.length,
+        ).clamp(1, maximum);
 
-      _isLoading = false;
-    });
+        _isLoading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _loadFailed = true; _isLoading = false; });
+    }
   }
 
   int _calculateMaxJudges(int playerCount) {
@@ -83,40 +93,6 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
     return _calculateMaxJudges(_selectedPlayers.length);
   }
 
-  // Spieler aktivieren oder deaktivieren
-  void _togglePlayer(String name, bool selected) {
-    setState(() {
-      if (selected) {
-        _selectedPlayers.add(name);
-      } else {
-        _selectedPlayers.remove(name);
-      }
-
-      if (_judgeCount > _maxJudges) {
-        _judgeCount = _maxJudges;
-      }
-    });
-  }
-
-  // Alle Spieler auswählen
-  void _selectAll() {
-    setState(() {
-      _selectedPlayers = _players.toSet();
-
-      if (_judgeCount > _maxJudges) {
-        _judgeCount = _maxJudges;
-      }
-    });
-  }
-
-  // Auswahl zurücksetzen
-  void _clearSelection() {
-    setState(() {
-      _selectedPlayers.clear();
-      _judgeCount = 1;
-    });
-  }
-
   // Zur Fragerunde wechseln
   void _startRound() {
     if (_selectedPlayers.length < 3) return;
@@ -125,11 +101,7 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
       context,
       MaterialPageRoute(
         builder: (context) => QuestionScreen(
-          players: _players
-              .where(
-                (name) => _selectedPlayers.contains(name),
-              )
-              .toList(),
+          players: _selectedPlayers.toList(),
           judgeCount: _judgeCount,
         ),
       ),
@@ -152,76 +124,6 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
     );
   }
 
-  Widget _playerTile(String name) {
-    final selected = _selectedPlayers.contains(name);
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: selected
-            ? const Color(0xFF46305F)
-            : const Color(0xFF1C142C),
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: () => _togglePlayer(name, !selected),
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 12,
-              vertical: 8,
-            ),
-            child: Row(
-              children: [
-                Checkbox(
-                  value: selected,
-                  activeColor: _accent,
-                  checkColor: const Color(0xFF1D0D30),
-                  side: const BorderSide(
-                    color: _accent,
-                    width: 1.5,
-                  ),
-                  onChanged: (value) {
-                    _togglePlayer(name, value ?? false);
-                  },
-                ),
-
-                const SizedBox(width: 8),
-
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF603E83),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    color: _lightPurple,
-                    size: 23,
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final selectedCount = _selectedPlayers.length;
@@ -239,9 +141,7 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          isGerman
-              ? 'SPIEL VORBEREITEN'
-              : 'GAME SETUP',
+          GameStyle.bluff.title(isGerman),
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w900,
@@ -263,6 +163,11 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
                 color: _accent,
               ),
             )
+          : _loadFailed
+          ? Center(child: OutlinedButton(
+              onPressed: () { setState(() => _isLoading = true); _loadData(); },
+              child: Text(isGerman ? 'Spieler erneut laden' : 'Reload players'),
+            ))
           : SafeArea(
               child: Column(
                 children: [
@@ -274,171 +179,21 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
                         crossAxisAlignment:
                             CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 5),
-
-                          const Icon(
-                            Icons.groups_rounded,
-                            size: 65,
-                            color: _accent,
+                          GameStartHeader(
+                            game: GameStyle.bluff,
+                            isGerman: isGerman,
+                            onStart: canStart ? _startRound : null,
                           ),
-
-                          const SizedBox(height: 12),
-
-                          Text(
-                            isGerman
-                                ? 'WER IST DABEI?'
-                                : "WHO'S PLAYING?",
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.5,
-                            ),
+                          RoundRosterButton(
+                            game: GameStyle.bluff,
+                            isGerman: isGerman,
+                            selected: _selectedPlayers,
+                            onChanged: (members) => setState(() {
+                              _selectedPlayers = members;
+                              _judgeCount = _judgeCount.clamp(1, _maxJudges);
+                            }),
                           ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            isGerman
-                                ? 'Wähle deine Mitspieler für '
-                                  'die nächste Bluffrunde.'
-                                : 'Choose your players '
-                                  'for the next bluff round.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: _muted,
-                              fontSize: 14,
-                            ),
-                          ),
-
-                          const SizedBox(height: 26),
-
-                          // Spielerauswahl
-                          _sectionCard(
-                            child: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        isGerman
-                                            ? 'SPIELER AUSWÄHLEN'
-                                            : 'SELECT PLAYERS',
-                                        style: const TextStyle(
-                                          color: _lightPurple,
-                                          fontSize: 15,
-                                          fontWeight:
-                                              FontWeight.bold,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
-                                    ),
-
-                                    Text(
-                                      '$selectedCount / 20',
-                                      style: const TextStyle(
-                                        color: _accent,
-                                        fontWeight:
-                                            FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 12),
-
-                                // Auswahlaktionen
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    TextButton.icon(
-                                      onPressed: _players.isEmpty
-                                          ? null
-                                          : _selectAll,
-                                      icon: const Icon(
-                                        Icons.done_all_rounded,
-                                        size: 18,
-                                      ),
-                                      label: Text(
-                                        isGerman
-                                            ? 'Alle auswählen'
-                                            : 'Select all',
-                                      ),
-                                    ),
-
-                                    TextButton.icon(
-                                      onPressed:
-                                          _selectedPlayers.isEmpty
-                                              ? null
-                                              : _clearSelection,
-                                      icon: const Icon(
-                                        Icons.clear_rounded,
-                                        size: 18,
-                                      ),
-                                      label: Text(
-                                        isGerman
-                                            ? 'Auswahl löschen'
-                                            : 'Clear selection',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                                const SizedBox(height: 8),
-
-                                if (_players.isEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 35,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        const Icon(
-                                          Icons.person_add_alt_1_rounded,
-                                          size: 52,
-                                          color: Color(0xFF72558C),
-                                        ),
-
-                                        const SizedBox(height: 12),
-
-                                        Text(
-                                          isGerman
-                                              ? 'Noch keine Spieler gespeichert.\n'
-                                                'Füge zuerst Spieler hinzu.'
-                                              : 'No players saved yet.\n'
-                                                'Add players first.',
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: _muted,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  )
-                                else
-                                  ..._players.map(_playerTile),
-
-                                const SizedBox(height: 5),
-
-                                Text(
-                                  isGerman
-                                      ? '$selectedCount Spieler ausgewählt'
-                                      : '$selectedCount players selected',
-                                  style: const TextStyle(
-                                    color: _accent,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
                           const SizedBox(height: 20),
-
                           // Judge-Auswahl
                           _sectionCard(
                             child: Column(
@@ -559,78 +314,6 @@ class _GameSetupScreenState extends State<GameSetupScreen> {
                     ),
                   ),
 
-                  // Startbutton bleibt unten sichtbar
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(
-                      20,
-                      12,
-                      20,
-                      20,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: _background,
-                      border: Border(
-                        top: BorderSide(
-                          color: Color(0xFF35234C),
-                        ),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (!canStart)
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: 12,
-                            ),
-                            child: Text(
-                              isGerman
-                                  ? 'Wähle mindestens 3 Spieler aus.'
-                                  : 'Select at least 3 players.',
-                              style: const TextStyle(
-                                color: _muted,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-
-                        SizedBox(
-                          width: double.infinity,
-                          height: 60,
-                          child: FilledButton.icon(
-                            onPressed: canStart ? _startRound : null,
-                            icon: const Icon(
-                              Icons.play_arrow_rounded,
-                              size: 28,
-                            ),
-                            label: Text(
-                              isGerman
-                                  ? 'RUNDE STARTEN'
-                                  : 'START ROUND',
-                              style: const TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _accent,
-                              foregroundColor:
-                                  const Color(0xFF1D0D30),
-                              disabledBackgroundColor:
-                                  const Color(0xFF49375A),
-                              disabledForegroundColor:
-                                  const Color(0xFF9A8CA8),
-                              shape: RoundedRectangleBorder(
-                                borderRadius:
-                                    BorderRadius.circular(35),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),

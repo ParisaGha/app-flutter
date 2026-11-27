@@ -46,3 +46,10 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Firebase tools and local emulator data
+/functions/node_modules/
+/.firebase/
+/.firebase-emulator-data/
+/*-debug.log
+/define.local.json

@@ -1,20 +1,28 @@
-
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'game_style.dart';
+import 'player_groups.dart';
+
 class PlayerScreen extends StatefulWidget {
-  const PlayerScreen({super.key});
+  const PlayerScreen({
+    super.key,
+    this.game = GameStyle.bluff,
+    this.guestsOnly = false,
+  });
+
+  final bool guestsOnly;
+
+  final GameStyle game;
 
   @override
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  final TextEditingController _nameController =
-      TextEditingController();
+  final TextEditingController _nameController = TextEditingController();
 
-  final SharedPreferencesAsync _prefs =
-      SharedPreferencesAsync();
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
 
   List<String> _players = [];
 
@@ -33,11 +41,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   // Spieler und gespeicherte Sprache laden
   Future<void> _loadData() async {
-    final savedPlayers =
-        await _prefs.getStringList('players');
+    final savedPlayers = await _prefs.getStringList('players');
 
-    final savedLanguage =
-        await _prefs.getString('language');
+    final savedLanguage = await _prefs.getString('language');
 
     if (!mounted) return;
 
@@ -70,10 +76,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return;
     }
 
-    if (_players.any(
-      (player) =>
-          player.toLowerCase() == name.toLowerCase(),
-    )) {
+    if (_players.any((player) => player.toLowerCase() == name.toLowerCase())) {
       _showMessage(
         isGerman
             ? 'Dieser Name ist bereits vorhanden.'
@@ -154,7 +157,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message),
-        backgroundColor: const Color(0xFF50316F),
+        backgroundColor: widget.game
+            .theme(context)
+            .colorScheme
+            .surfaceContainerHighest,
       ),
     );
   }
@@ -167,422 +173,134 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const background = Color(0xFF130D21);
-    const cardColor = Color(0xFF281A3E);
-    const accent = Color(0xFFB585F9);
-    const lightPurple = Color(0xFFE5D1FF);
-
-    return Scaffold(
-      backgroundColor: background,
-
-      appBar: AppBar(
-        backgroundColor: background,
-        elevation: 0,
-        title: Text(
-          isGerman
-              ? 'SPIELER VERWALTEN'
-              : 'MANAGE PLAYERS',
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
+    final game = widget.game;
+    final theme = game.theme(context);
+    return Theme(
+      data: theme,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.guestsOnly
+                ? (isGerman ? 'Gastspieler' : 'Guest players')
+                : (isGerman ? 'Spieler verwalten' : 'Manage players'),
           ),
         ),
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: lightPurple,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
-      ),
-
-      body: _isLoading
-          ? const Center(
-              child: CircularProgressIndicator(
-                color: accent,
-              ),
-            )
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 10),
-
-                    // Überschrift
-                    const Center(
-                      child: Icon(
-                        Icons.groups_rounded,
-                        size: 65,
-                        color: accent,
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    Text(
-                      isGerman
-                          ? 'DEINE CREW. DEIN SPIEL.'
-                          : 'YOUR CREW. YOUR GAME.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
-                        color: lightPurple,
-                      ),
-                    ),
-
-                    const SizedBox(height: 8),
-
-                    Text(
-                      isGerman
-                          ? 'Verwalte deine Mitspieler '
-                            'für die nächste Bluffrunde.'
-                          : 'Manage your players '
-                            'for the next bluff round.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFBBA9D0),
-                        fontSize: 14,
-                      ),
-                    ),
-
-                    const SizedBox(height: 30),
-
-                    // Bereich: Spieler hinzufügen
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius:
-                            BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF493267),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  isGerman
-                                      ? 'NEUEN SPIELER HINZUFÜGEN'
-                                      : 'ADD NEW PLAYER',
-                                  style: const TextStyle(
-                                    color: lightPurple,
-                                    fontWeight:
-                                        FontWeight.bold,
-                                    fontSize: 13,
-                                    letterSpacing: 0.5,
+        body: _isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : SafeArea(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 580),
+                    child: ListView(
+                      padding: const EdgeInsets.all(20),
+                      children: [
+                        Card(
+                          color: theme.colorScheme.surfaceContainer,
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  widget.guestsOnly
+                                      ? (isGerman
+                                            ? 'Neuer Gastspieler'
+                                            : 'New guest player')
+                                      : (isGerman
+                                            ? 'Neuer Spieler'
+                                            : 'New player'),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                              ),
-
-                              Text(
-                                '${_players.length} / 20',
-                                style: const TextStyle(
-                                  color: accent,
-                                  fontWeight:
-                                      FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller:
-                                      _nameController,
-                                  textCapitalization:
-                                      TextCapitalization.words,
-                                  textInputAction:
-                                      TextInputAction.done,
-                                  onSubmitted: (_) =>
-                                      _addPlayer(),
+                                const SizedBox(height: 12),
+                                TextField(
+                                  controller: _nameController,
+                                  textCapitalization: TextCapitalization.words,
+                                  textInputAction: TextInputAction.done,
+                                  onSubmitted: (_) => _addPlayer(),
                                   decoration: InputDecoration(
-                                    hintText: isGerman
-                                        ? 'Spielername ...'
-                                        : 'Player name ...',
-                                    hintStyle:
-                                        const TextStyle(
-                                      color:
-                                          Color(0xFF9985B0),
-                                    ),
-                                    filled: true,
-                                    fillColor:
-                                        const Color(0xFF140D23),
-                                    border:
-                                        OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                        13,
-                                      ),
-                                      borderSide:
-                                          const BorderSide(
-                                        color:
-                                            Color(0xFF6D498F),
-                                      ),
-                                    ),
-                                    enabledBorder:
-                                        OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                        13,
-                                      ),
-                                      borderSide:
-                                          const BorderSide(
-                                        color:
-                                            Color(0xFF6D498F),
-                                      ),
-                                    ),
-                                    focusedBorder:
-                                        OutlineInputBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                        13,
-                                      ),
-                                      borderSide:
-                                          const BorderSide(
-                                        color: accent,
-                                        width: 2,
-                                      ),
-                                    ),
+                                    labelText: 'Name',
+                                    border: const OutlineInputBorder(),
                                   ),
                                 ),
-                              ),
-
-                              const SizedBox(width: 10),
-
-                              SizedBox(
-                                width: 54,
-                                height: 54,
-                                child: FilledButton(
-                                  onPressed: _isSaving
+                                const SizedBox(height: 10),
+                                FilledButton.icon(
+                                  onPressed: _isSaving || _players.length >= 20
                                       ? null
                                       : _addPlayer,
-                                  style:
-                                      FilledButton.styleFrom(
-                                    backgroundColor:
-                                        accent,
-                                    foregroundColor:
-                                        const Color(0xFF1D0D30),
-                                    padding:
-                                        EdgeInsets.zero,
-                                    shape:
-                                        RoundedRectangleBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                        13,
-                                      ),
-                                    ),
+                                  icon: const Icon(
+                                    Icons.person_add_alt_1_rounded,
                                   ),
-                                  child: const Icon(
-                                    Icons.add_rounded,
-                                    size: 30,
+                                  label: Text(
+                                    isGerman ? 'Hinzufügen' : 'Add player',
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 26),
-
-                    // Überschrift der Liste
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            isGerman
-                                ? 'GESPEICHERTE SPIELER'
-                                : 'SAVED PLAYERS',
-                            style: const TextStyle(
-                              color: lightPurple,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              letterSpacing: 1,
+                              ],
                             ),
                           ),
                         ),
-
-                        Text(
-                          '${_players.length}',
-                          style: const TextStyle(
-                            color: accent,
-                            fontWeight: FontWeight.bold,
+                        const SizedBox(height: 12),
+                        if (!widget.guestsOnly)
+                          FilledButton.tonalIcon(
+                            onPressed: _isSaving
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => Theme(
+                                        data: theme,
+                                        child: GroupsScreen(
+                                          players: List.of(_players),
+                                          isGerman: isGerman,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            icon: const Icon(Icons.groups_rounded),
+                            label: Text(
+                              isGerman ? 'Gruppen verwalten' : 'Manage groups',
+                            ),
                           ),
+                        const SizedBox(height: 18),
+                        Text(
+                          isGerman
+                              ? 'Gespeicherte Spieler (${_players.length}/20)'
+                              : 'Saved players (${_players.length}/20)',
+                          style: theme.textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 8),
+                        if (_players.isEmpty)
+                          Text(
+                            isGerman
+                                ? 'Noch keine Spieler gespeichert.'
+                                : 'No saved players yet.',
+                          ),
+                        for (final (index, name) in _players.indexed)
+                          Card(
+                            color: theme.colorScheme.surfaceContainer,
+                            child: ListTile(
+                              leading: Icon(
+                                Icons.person_rounded,
+                                color: game.accent,
+                              ),
+                              title: Text(name),
+                              trailing: IconButton(
+                                tooltip: isGerman
+                                    ? 'Spieler löschen'
+                                    : 'Delete player',
+                                onPressed: _isSaving
+                                    ? null
+                                    : () => _removePlayer(index),
+                                icon: const Icon(Icons.delete_outline_rounded),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
-
-                    const SizedBox(height: 14),
-
-                    // Spielerliste
-                    Expanded(
-                      child: _players.isEmpty
-                          ? Center(
-                              child: Column(
-                                mainAxisSize:
-                                    MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.person_add_alt_1_rounded,
-                                    size: 55,
-                                    color:
-                                        Color(0xFF72558C),
-                                  ),
-
-                                  const SizedBox(
-                                    height: 15,
-                                  ),
-
-                                  Text(
-                                    isGerman
-                                        ? 'Noch keine Spieler gespeichert.'
-                                        : 'No players saved yet.',
-                                    textAlign:
-                                        TextAlign.center,
-                                    style:
-                                        const TextStyle(
-                                      color:
-                                          Color(0xFFBBA9D0),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.separated(
-                              keyboardDismissBehavior:
-                                  ScrollViewKeyboardDismissBehavior
-                                      .onDrag,
-                              itemCount:
-                                  _players.length,
-                              separatorBuilder:
-                                  (context, index) =>
-                                      const SizedBox(
-                                height: 10,
-                              ),
-                              itemBuilder:
-                                  (context, index) {
-                                final name =
-                                    _players[index];
-
-                                return Container(
-                                  padding:
-                                      const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 10,
-                                  ),
-                                  decoration:
-                                      BoxDecoration(
-                                    color: cardColor,
-                                    borderRadius:
-                                        BorderRadius.circular(
-                                      16,
-                                    ),
-                                    border: Border.all(
-                                      color: const Color(
-                                        0xFF493267,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 45,
-                                        height: 45,
-                                        decoration:
-                                            const BoxDecoration(
-                                          color: Color(
-                                            0xFF603E83,
-                                          ),
-                                          shape:
-                                              BoxShape.circle,
-                                        ),
-                                        child: const Icon(
-                                          Icons.person_rounded,
-                                          color: lightPurple,
-                                        ),
-                                      ),
-
-                                      const SizedBox(
-                                        width: 14,
-                                      ),
-
-                                      Expanded(
-                                        child: Text(
-                                          name,
-                                          maxLines: 1,
-                                          overflow:
-                                              TextOverflow.ellipsis,
-                                          style:
-                                              const TextStyle(
-                                            fontSize: 17,
-                                            fontWeight:
-                                                FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-
-                                      IconButton(
-                                        tooltip: isGerman
-                                            ? 'Spieler löschen'
-                                            : 'Delete player',
-                                        onPressed: _isSaving
-                                            ? null
-                                            : () =>
-                                                _removePlayer(
-                                                  index,
-                                                ),
-                                        icon: const Icon(
-                                          Icons
-                                              .delete_outline_rounded,
-                                          color: Color(
-                                            0xFFD0A5F2,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Text(
-                      isGerman
-                          ? 'Deine Spieler bleiben gespeichert, '
-                            'auch wenn du die App schließt.'
-                          : 'Your players stay saved, '
-                            'even after closing the app.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFF9985B0),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
+      ),
     );
   }
 }

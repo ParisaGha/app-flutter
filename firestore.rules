@@ -1,0 +1,67 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{db}/documents {
+  function verified() { return request.auth != null && request.auth.token.email_verified == true; }
+  function me() { return request.auth.uid; }
+  function profile(id) { return /databases/$(db)/documents/profiles/$(id); }
+  function username(name) { return /databases/$(db)/documents/usernames/$(name); }
+  function friendship(id) { return /databases/$(db)/documents/friendships/$(id); }
+
+  match /usernames/{name} {
+   allow get: if verified();
+   allow list: if verified() && request.query.limit <= 20;
+   allow create: if verified() && name.matches('^[a-z0-9_]{3,24}$')
+     && request.resource.data.keys().hasOnly(['uid'])
+     && request.resource.data.uid == me()
+     && getAfter(profile(me())).data.username == name;
+   allow delete: if verified() && resource.data.uid == me() && !existsAfter(profile(me()));
+  }
+  match /profiles/{user} {
+   allow get: if verified();
+   allow create: if verified() && user == me()
+     && request.resource.data.keys().hasOnly(['username'])
+     && request.resource.data.username.matches('^[a-z0-9_]{3,24}$')
+     && getAfter(username(request.resource.data.username)).data.uid == user;
+   allow delete: if verified() && user == me() && !existsAfter(username(resource.data.username));
+  }
+  match /friendships/{id} {
+   allow read, delete: if verified() && me() in resource.data.members;
+   allow create: if verified() && validRequest();
+   allow update: if verified() && resource.data.recipient == me()
+     && resource.data.accepted == false && request.resource.data.accepted == true
+     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accepted']);
+   function validRequest() {
+    let r = request.resource.data;
+    return r.keys().hasOnly(['sender','recipient','members','accepted'])
+      && r.sender == me() && r.recipient.matches('^[A-Za-z0-9_-]{1,128}$')
+      && r.recipient != me() && r.members == [me(), r.recipient] && r.accepted == false
+      && id == me() + '~' + r.recipient
+      && exists(profile(me())) && exists(profile(r.recipient))
+      && !exists(friendship(r.recipient + '~' + me()));
+   }
+  }
+  match /roundResults/{id} {
+   allow read, delete: if verified() && me() == resource.data.player;
+   allow create: if verified() && validResult();
+   // Permit an identical retry without permitting score edits.
+   allow update: if verified() && me() == resource.data.host && request.resource.data == resource.data;
+   function allowedFriend(r) {
+    let pair = get(friendship(r.friendship)).data;
+    return pair.accepted == true && me() in pair.members && r.player in pair.members;
+   }
+   function validResult() {
+    let r = request.resource.data;
+    return exists(profile(me())) && r.keys().hasOnly(['host','round','player','friendship','game','role','won','eliminated','crew','createdAt'])
+      && r.host == me() && r.player.matches('^[A-Za-z0-9_-]{1,128}$')
+      && r.round.matches('^[a-f0-9-]{36}$') && id == me() + '~' + r.round + '~' + r.player
+      && r.game in ['bluff','imposter','bomb'] && (r.role == 'player'
+        || (r.role == 'judge' && r.game == 'bluff') || (r.role == 'imposter' && r.game == 'imposter'))
+      && r.won is bool && r.eliminated is bool && (r.game != 'bomb' || r.won != r.eliminated)
+      && r.crew is list && r.crew.size() >= (r.game == 'bomb' ? 2 : 3) && r.crew.size() <= 20
+      && r.player in r.crew && r.createdAt is timestamp && r.createdAt <= request.time + duration.value(5, 'm')
+      && ((r.player == me() && r.friendship == '') ||
+          (r.player != me() && r.friendship is string && allowedFriend(r)));
+   }
+  }
+ }
+}

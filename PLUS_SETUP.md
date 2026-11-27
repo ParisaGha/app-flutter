@@ -1,0 +1,61 @@
+# Prove It – Firebase Spark und Plus
+
+## Online mit Firebase Spark
+
+Android ist im Firebase-Projekt `prove-it-party-202611` registriert. Der
+Onlinebetrieb nutzt Firebase Authentication und Cloud Firestore. Blaze,
+Cloud Functions und ein Abrechnungskonto sind dafür nicht erforderlich.
+Das bestehende Firestore-Standardprojekt hat den Standort `nam5` (USA).
+Eine Umstellung des Standorts ist eine separate Entscheidung.
+E-Mail/Passwort, Firestore-Regeln und der Ergebnisindex sind bereits eingerichtet.
+
+1. Nur bei einem neuen Projekt in der Firebase-Konsole **Authentication → Loslegen → E-Mail/Passwort**
+   öffnen und den Anbieter aktivieren.
+2. Firestore-Regeln und den Ergebnisindex mit
+   `firebase deploy --only firestore --project prove-it-party-202611` veröffentlichen.
+3. `flutter run -d emulator-5554 --dart-define-from-file=define.local.json`
+   startet Android mit dem Projekt. Die lokale Datei enthält die öffentlichen
+   Firebase-App-Daten. Sie wird von Git ignoriert. Für ein anderes Gerät oder
+   Projekt die Werte aus der jeweiligen Firebase-App-Konfiguration verwenden.
+
+`define.local.json` enthält `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`,
+`FIREBASE_MESSAGING_SENDER_ID` und `FIREBASE_API_KEY`.
+Passwörter, Servicekonten und private Schlüssel gehören nicht in die Datei.
+
+## Lokal vorführen
+
+`flutter run` ohne Konfiguration startet die bisherige lokale Spielvorschau.
+Für Konten ohne echte E-Mail:
+
+1. `firebase emulators:start --project demo-prove-it --only auth,firestore`
+2. `flutter run -d emulator-5554 --dart-define=FIREBASE_EMULATOR_HOST=10.0.2.2`
+3. `node scripts/firebase_smoke_test.js` prüft Registrierung, Rechte und Ergebnisse.
+   Wenn der vorhandene Demo-Export gebraucht wird, beim Start der Emulatoren
+   `--import .firebase-emulator-data --export-on-exit` ergänzen.
+
+## Plus und Werbung
+
+- Die vier Store-Produkte für Monatsabo, Jahresabo, Werbefreiheit und
+  „Freunde & Insider“ gehören ins aktuelle RevenueCat-Offering. Entitlements
+  sind `plus`, `ad_free` und `friends_pack`. Die öffentlichen App-Schlüssel
+  setzt ihr über `REVENUECAT_ANDROID_KEY` und `REVENUECAT_IOS_KEY`.
+- Für AdMob braucht Android die Gradle-Property `proveItAdmobAppId`, iOS den
+  Eintrag `GADApplicationIdentifier` in `ios/Runner/Info.plist` und die App
+  die passenden `ADMOB_ANDROID_INTERSTITIAL` und `ADMOB_IOS_INTERSTITIAL`.
+  Aktiviert die Datenschutznachrichten im AdMob-Projekt. Ohne Anzeigeneinheiten
+  erscheint keine Werbung.
+
+## Code kurz erklären
+
+- `account_gate.dart` zeigt Anmeldung und E-Mail-Bestätigung. `party_account.dart`
+  liest und schreibt die Kontodaten, Freundschaften und Spiele in Firestore.
+- `firestore.rules` reserviert eindeutige Benutzernamen und begrenzt, wer
+  Anfragen annehmen und Ergebnisse schreiben oder lesen darf. Der Gastgeber
+  meldet das Ergebnis für sich und bestätigte Freunde. Ein Sieg zählt einen
+  Punkt. Der Gastgeber liefert das Spielergebnis, Firestore prüft die
+  Schreibberechtigung. Wiederholte Übertragung zählt keine doppelte Runde.
+- Beim Löschen eines Kontos entfernt die App das Profil, die Freundschaften
+  und den eigenen Verlauf. Ergebnisse anderer Konten bleiben erhalten.
+- `social_screens.dart` enthält Suche, Anfragen, Profil und Plus-Statistik.
+  Gespeicherte Plus-Gruppen liegen lokal pro Konto. `party_store.dart` prüft
+  Kaufrechte und `party_ads.dart` platziert die Werbung zwischen Runden.
