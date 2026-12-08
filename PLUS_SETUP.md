@@ -13,12 +13,13 @@ E-Mail/Passwort, Firestore-Regeln und der Ergebnisindex sind bereits eingerichte
    öffnen und den Anbieter aktivieren.
 2. Firestore-Regeln und den Ergebnisindex mit
    `firebase deploy --only firestore --project prove-it-party-202611` veröffentlichen.
-3. `flutter run -d emulator-5554 --dart-define-from-file=define.local.json`
-   startet Android mit dem Projekt. Die lokale Datei enthält die öffentlichen
-   Firebase-App-Daten. Sie wird von Git ignoriert. Für ein anderes Gerät oder
-   Projekt die Werte aus der jeweiligen Firebase-App-Konfiguration verwenden.
+3. `flutter run -d emulator-5554 --dart-define-from-file=define.firebase.json`
+   startet Android mit dem gemeinsamen Projekt. Die Datei enthält die öffentlichen
+   Firebase-App-Daten und liegt im Repository. Für ein anderes Firebase-Projekt
+   die eigene App-Konfiguration in `define.local.json` verwenden. Diese Datei
+   wird von Git ignoriert.
 
-`define.local.json` enthält `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`,
+`define.firebase.json` enthält `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`,
 `FIREBASE_MESSAGING_SENDER_ID` und `FIREBASE_API_KEY`.
 Passwörter, Servicekonten und private Schlüssel gehören nicht in die Datei.
 
@@ -37,7 +38,7 @@ Für Konten ohne echte E-Mail:
 
 - Testwerbung auf Android starten mit
   `flutter run -d emulator-5554 --dart-define=ADMOB_TEST_ADS=true`.
-  Für die Online-Vorschau zusätzlich `--dart-define-from-file=define.local.json`
+  Für die Online-Vorschau zusätzlich `--dart-define-from-file=define.firebase.json`
   anhängen. Der Schalter gilt nur im Debug-Build und verwendet Googles
   Demo-Anzeigen. In der Gratisversion kann nach jeder dritten abgeschlossenen
   Runde beim Start der nächsten eine Anzeige erscheinen. Zwischen zwei Anzeigen
