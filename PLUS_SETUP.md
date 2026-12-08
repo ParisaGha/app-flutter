@@ -35,6 +35,13 @@ Für Konten ohne echte E-Mail:
 
 ## Plus und Werbung
 
+- Testwerbung auf Android starten mit
+  `flutter run -d emulator-5554 --dart-define=ADMOB_TEST_ADS=true`.
+  Für die Online-Vorschau zusätzlich `--dart-define-from-file=define.local.json`
+  anhängen. Der Schalter gilt nur im Debug-Build und verwendet Googles
+  Demo-Anzeigen. In der Gratisversion kann nach jeder dritten abgeschlossenen
+  Runde beim Start der nächsten eine Anzeige erscheinen. Zwischen zwei Anzeigen
+  liegen mindestens zehn Minuten.
 - Die vier Store-Produkte für Monatsabo, Jahresabo, Werbefreiheit und
   „Freunde & Insider“ gehören ins aktuelle RevenueCat-Offering. Entitlements
   sind `plus`, `ad_free` und `friends_pack`. Die öffentlichen App-Schlüssel

@@ -11,14 +11,20 @@ class PartyAds {
   static int _finishedRounds = 0;
   static DateTime? _lastShown;
   static InterstitialAd? _ready;
-  static bool _loading = false;
+  static Future<void>? _pendingLoad;
   static bool _consentChecked = false;
   static bool _initialized = false;
+  static const _useTestAds =
+      kDebugMode && bool.fromEnvironment('ADMOB_TEST_ADS');
   static final privacyRequired = ValueNotifier(false);
 
   static String get _unit => kIsWeb
       ? ''
       : switch (defaultTargetPlatform) {
+          TargetPlatform.android when _useTestAds =>
+            'ca-app-pub-3940256099942544/1033173712',
+          TargetPlatform.iOS when _useTestAds =>
+            'ca-app-pub-3940256099942544/4411468910',
           TargetPlatform.android => const String.fromEnvironment(
             'ADMOB_ANDROID_INTERSTITIAL',
           ),
@@ -30,17 +36,23 @@ class PartyAds {
 
   static void completedRound() {
     _finishedRounds++;
-    if (_consentChecked && _finishedRounds % 3 == 0) unawaited(_prepare());
+    if ((_useTestAds && _finishedRounds == 1) ||
+        (_consentChecked && _finishedRounds % 3 == 0)) {
+      unawaited(_prepare());
+    }
   }
 
-  static Future<void> _prepare() async {
-    if (_unit.isEmpty || PartyStore.removesAds || _loading || _ready != null) {
-      return;
+  static Future<void> _prepare() {
+    if (_unit.isEmpty || PartyStore.removesAds || _ready != null) {
+      return Future.value();
     }
-    _loading = true;
+    return _pendingLoad ??= _loadAd().whenComplete(() => _pendingLoad = null);
+  }
+
+  static Future<void> _loadAd() async {
     try {
       final consent = ConsentInformation.instance;
-      if (!_consentChecked) {
+      if (!_useTestAds && !_consentChecked) {
         final updated = Completer<bool>();
         consent.requestConsentInfoUpdate(
           ConsentRequestParameters(),
@@ -59,30 +71,45 @@ class PartyAds {
             PrivacyOptionsRequirementStatus.required;
         _consentChecked = true;
       }
-      if (!await consent.canRequestAds() || PartyStore.removesAds) return;
+      if ((!_useTestAds && !await consent.canRequestAds()) ||
+          PartyStore.removesAds) {
+        return;
+      }
       if (!_initialized) {
         await MobileAds.instance.initialize();
         _initialized = true;
       }
+      final loaded = Completer<InterstitialAd?>();
       await InterstitialAd.load(
         adUnitId: _unit,
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (ad) {
-            if (PartyStore.removesAds) {
+            if (loaded.isCompleted) {
               ad.dispose();
             } else {
-              _ready = ad;
+              loaded.complete(ad);
             }
-            _loading = false;
           },
-          onAdFailedToLoad: (_) => _loading = false,
+          onAdFailedToLoad: (_) {
+            if (!loaded.isCompleted) loaded.complete(null);
+          },
         ),
       );
+      final ad = await loaded.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () {
+          loaded.complete(null);
+          return null;
+        },
+      );
+      if (PartyStore.removesAds) {
+        await ad?.dispose();
+      } else {
+        _ready = ad;
+      }
     } catch (_) {
-      _loading = false;
-    } finally {
-      if (!_initialized) _loading = false;
+      // Ads are optional, so loading failures never interrupt a game.
     }
   }
 
@@ -92,7 +119,14 @@ class PartyAds {
         _finishedRounds % 3 != 0) {
       return;
     }
-    if (_ready == null) await _prepare();
+    if (_ready == null) {
+      final preparation = _prepare();
+      if (_useTestAds || _consentChecked) {
+        await preparation.timeout(const Duration(seconds: 2), onTimeout: () {});
+      } else {
+        await preparation;
+      }
+    }
     final ad = _ready;
     if (ad == null || PartyStore.removesAds) return;
     if (_lastShown != null &&
