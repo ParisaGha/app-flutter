@@ -1,5 +1,5 @@
-name: flutter_application_1
-description: "A new Flutter project."
+name: prove_it
+description: "PROVE IT! – Partyspiele-App (Bluff, Imposter, Bombe) mit Flutter."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -51,6 +51,8 @@ dev_dependencies:
   # package. See that file for information about deactivating specific lint
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
+  # In-memory storage for widget tests (test/party_games_test.dart).
+  shared_preferences_platform_interface: ^2.4.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

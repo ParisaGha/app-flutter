@@ -1,0 +1,38 @@
+# Prüft jeden Push und Pull Request auf main und develop.
+# Ablauf und Regeln: docs/GITHUB_WORKFLOW.md
+name: Flutter CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.5
+          cache: true
+
+      - name: Pakete laden
+        run: flutter pub get
+
+      - name: Formatierung prüfen
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      - name: Statische Analyse
+        run: flutter analyze
+
+      - name: Tests
+        run: flutter test

@@ -1,23 +1,21 @@
-// ignore_for_file: depend_on_referenced_packages
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_application_1/bomb_category_bank.dart';
-import 'package:flutter_application_1/bomb_screen.dart';
-import 'package:flutter_application_1/game_setup_screen.dart';
-import 'package:flutter_application_1/game_selection_screen.dart';
-import 'package:flutter_application_1/game_style.dart';
-import 'package:flutter_application_1/imposter_screen.dart';
-import 'package:flutter_application_1/imposter_word_bank.dart';
-import 'package:flutter_application_1/main.dart';
-import 'package:flutter_application_1/party_round_layout.dart';
-import 'package:flutter_application_1/party_theme_pack.dart';
-import 'package:flutter_application_1/question_bank.dart';
-import 'package:flutter_application_1/question_bank_en.dart';
-import 'package:flutter_application_1/question_screen.dart';
-import 'package:flutter_application_1/round_deck.dart';
+import 'package:prove_it/core/constants/storage_keys.dart';
+import 'package:prove_it/core/data/round_deck.dart';
+import 'package:prove_it/features/games/bluff/data/question_bank_de.dart';
+import 'package:prove_it/features/games/bluff/data/question_bank_en.dart';
+import 'package:prove_it/features/games/bluff/presentation/bluff_setup_screen.dart';
+import 'package:prove_it/features/games/bluff/presentation/question_screen.dart';
+import 'package:prove_it/features/games/bomb/data/bomb_category_bank.dart';
+import 'package:prove_it/features/games/bomb/presentation/bomb_screen.dart';
+import 'package:prove_it/features/games/content_packs/friends_pack.dart';
+import 'package:prove_it/features/games/imposter/data/imposter_word_bank.dart';
+import 'package:prove_it/features/games/imposter/presentation/imposter_screen.dart';
+import 'package:prove_it/features/games/shared/domain/game_style.dart';
+import 'package:prove_it/features/games/shared/presentation/game_landing_screen.dart';
+import 'package:prove_it/features/games/shared/presentation/party_round_layout.dart';
+import 'package:prove_it/features/home/presentation/home_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -59,15 +57,8 @@ void main() {
     'deck preserves old history across instances and starts a new cycle',
     () async {
       final prefs = SharedPreferencesAsync();
-      await prefs.setStringList('prove_it_used_question_ids_v1', [
-        '0',
-        'invalid',
-      ]);
-      const keys = [
-        'prove_it_used_question_ids_v1',
-        'imposter_test',
-        'bomb_test',
-      ];
+      await prefs.setStringList(StorageKeys.usedQuestions, ['0', 'invalid']);
+      const keys = [StorageKeys.usedQuestions, 'imposter_test', 'bomb_test'];
       final contents = List.generate(300, (index) => '$index');
 
       for (final key in keys) {
@@ -166,7 +157,7 @@ void main() {
     await back();
 
     await open(GameStyle.bluff);
-    expect(find.byType(GameSetupScreen), findsOneWidget);
+    expect(find.byType(BluffSetupScreen), findsOneWidget);
     await tap(tester, 'Spiel starten');
     expect(find.byType(QuestionScreen), findsOneWidget);
     await back();
@@ -339,7 +330,7 @@ void main() {
     expect(find.textContaining('Category: $category'), findsOneWidget);
     expect(find.text('Pass the phone'), findsNothing);
     final prefs = SharedPreferencesAsync();
-    const usedKey = 'bomb_used_categories_v1';
+    const usedKey = StorageKeys.usedBombCategories;
     expect(await prefs.getStringList(usedKey), hasLength(1));
 
     await tap(tester, 'New round');
