@@ -47,7 +47,9 @@ Für Konten ohne echte E-Mail:
   „Freunde & Insider“ gehören ins aktuelle RevenueCat-Offering. Entitlements
   sind `plus`, `ad_free` und `friends_pack`. Die öffentlichen App-Schlüssel
   setzt ihr über `REVENUECAT_ANDROID_KEY` und `REVENUECAT_IOS_KEY`.
-- Für AdMob braucht Android die Gradle-Property `proveItAdmobAppId`, iOS den
+- Die Android-App-ID von AdMob (`ca-app-pub-9929196094195412~2381014384`) steht
+  als Standard in `android/app/build.gradle.kts`. Die Gradle-Property
+  `proveItAdmobAppId` überschreibt sie bei Bedarf. Für AdMob braucht iOS den
   Eintrag `GADApplicationIdentifier` in `ios/Runner/Info.plist` und die App
   die passenden `ADMOB_ANDROID_INTERSTITIAL` und `ADMOB_IOS_INTERSTITIAL`.
   Aktiviert die Datenschutznachrichten im AdMob-Projekt. Ohne Anzeigeneinheiten

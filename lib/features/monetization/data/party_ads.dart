@@ -40,8 +40,10 @@ class PartyAds {
 
   static void completedRound() {
     _finishedRounds++;
+    // Test ads also reload after the third round, so a failed early load is
+    // retried before the ad is due. [_prepare] skips an ad that is ready.
     if ((_useTestAds && _finishedRounds == 1) ||
-        (_consentChecked && _finishedRounds % 3 == 0)) {
+        ((_useTestAds || _consentChecked) && _finishedRounds % 3 == 0)) {
       unawaited(_prepare());
     }
   }

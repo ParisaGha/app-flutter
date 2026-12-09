@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:prove_it/features/account/data/party_account.dart';
@@ -9,22 +11,66 @@ import 'package:prove_it/features/monetization/presentation/plus_screen.dart';
 import 'package:prove_it/features/players/data/player_groups_repository.dart';
 
 /// Own profile: scores, Plus statistics, sign-out and account deletion.
+///
+/// Scores appear at once from the local Firestore cache. Open uploads run in
+/// the background; afterwards the list is replaced by the server state. The
+/// list is replaced, never extended, so no result is counted twice.
+///
+/// The data sources default to [PartyAccount]. Tests pass fakes instead.
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.isGerman});
+  const ProfileScreen({
+    super.key,
+    required this.isGerman,
+    this.loadResults = PartyAccount.results,
+    this.syncResults = PartyAccount.syncRounds,
+    this.hasPendingResults = PartyAccount.hasPendingRounds,
+    this.loadName = PartyAccount.username,
+  });
   final bool isGerman;
+  final Future<List<RoundResult>> Function({bool fromCache}) loadResults;
+  final Future<void> Function() syncResults;
+  final Future<bool> Function() hasPendingResults;
+  final Future<String?> Function() loadName;
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late Future<String?> _name = PartyAccount.username();
-  late Future<List<RoundResult>> _results = PartyAccount.results();
+  late Future<String?> _name = widget.loadName();
+  late Future<List<RoundResult>> _results = widget.loadResults(fromCache: true);
   late final Future<List<ProfileName>> _roster = PartyAccount.gameRoster();
   final _groupsRepository = PlayerGroupsRepository();
   late final Future<PlayerGroups> _groups = _groupsRepository.load();
   String? _selectedGroup;
   bool _busy = false;
+
+  /// `null` while uploading, then whether rounds still wait for the server.
+  bool? _pending;
   String _t(String de, String en) => widget.isGerman ? de : en;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_synchronize());
+  }
+
+  /// Uploads waiting rounds, then replaces the cached list by the server list.
+  Future<void> _synchronize() async {
+    final account = PartyAccount.userId;
+    var pending = true;
+    try {
+      await widget.syncResults();
+      pending = await widget.hasPendingResults();
+    } on Object catch (error) {
+      debugPrint('Profile sync failed: $error');
+    }
+    // A late answer must not change the profile of another account.
+    if (!mounted || PartyAccount.userId != account) return;
+    setState(() {
+      _pending = pending;
+      _results = widget.loadResults();
+    });
+  }
 
   Future<void> _leave({bool delete = false}) async {
     String? password;
@@ -116,24 +162,39 @@ class _ProfileScreenState extends State<ProfileScreen> {
         FutureBuilder<List<RoundResult>>(
           future: _results,
           builder: (_, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
             if (snapshot.hasError) {
               return OutlinedButton(
                 onPressed: () => setState(() {
-                  _name = PartyAccount.username();
-                  _results = PartyAccount.results();
+                  _name = widget.loadName();
+                  _results = widget.loadResults();
                 }),
                 child: Text(_t('Profil neu laden', 'Reload profile')),
               );
             }
-            final results = snapshot.data ?? [];
+            // While the server list loads, the cached list stays visible.
+            if (!snapshot.hasData) return const LinearProgressIndicator();
+            final results = snapshot.requireData;
             return ValueListenableBuilder(
               valueListenable: PartyStore.access,
               builder: (_, _, _) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_pending != false)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _pending == null
+                            ? _t(
+                                'Ergebnisse werden synchronisiert …',
+                                'Syncing results …',
+                              )
+                            : _t(
+                                'Noch nicht alle Ergebnisse sind synchronisiert.',
+                                'Some results are not synced yet.',
+                              ),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                   for (final game in GameStyle.values)
                     Card(
                       child: ListTile(

@@ -233,8 +233,15 @@ class PartyAccount {
     }
   }
 
-  static Future<List<RoundResult>> results() async {
-    await syncRounds();
+  /// Own round results, newest first.
+  ///
+  /// Does not wait for [syncRounds]: an open upload must not hide the scores.
+  /// With [fromCache] only the local Firestore cache is read, which already
+  /// contains writes that are still waiting for the server.
+  static Future<List<RoundResult>> results({bool fromCache = false}) async {
+    final options = GetOptions(
+      source: fromCache ? Source.cache : Source.serverAndCache,
+    );
     final results = <RoundResult>[];
     const pageSize = 200;
     final player = userId!;
@@ -243,12 +250,19 @@ class PartyAccount {
         .where('player', isEqualTo: player)
         .orderBy('createdAt', descending: true)
         .limit(pageSize);
-    var page = await query.get();
+    var page = await query.get(options);
     while (true) {
       results.addAll(page.docs.map((doc) => _resultFromRow(doc.data())));
       if (page.docs.length < pageSize) return results;
-      page = await query.startAfterDocument(page.docs.last).get();
+      page = await query.startAfterDocument(page.docs.last).get(options);
     }
+  }
+
+  /// Whether finished rounds of the signed-in account still wait for upload.
+  static Future<bool> hasPendingRounds() async {
+    final host = userId;
+    if (host == null) return false;
+    return (await _prefs.getStringList(_roundKey(host)) ?? []).isNotEmpty;
   }
 
   static Future<void> record(
