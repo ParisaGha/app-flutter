@@ -1,0 +1,571 @@
+import 'package:flutter/material.dart';
+
+import 'package:prove_it/core/constants/storage_keys.dart';
+import 'package:prove_it/core/data/round_deck.dart';
+import 'package:prove_it/core/theme/prove_it_colors.dart';
+import 'package:prove_it/core/utils/localized.dart';
+import 'package:prove_it/features/games/bluff/data/question_bank_de.dart';
+import 'package:prove_it/features/games/bluff/data/question_bank_en.dart';
+import 'package:prove_it/features/games/bluff/presentation/role_reveal_screen.dart';
+import 'package:prove_it/features/games/bluff/presentation/widgets/prove_it_widgets.dart';
+import 'package:prove_it/features/games/content_packs/friends_pack.dart';
+import 'package:prove_it/features/monetization/data/party_ads.dart';
+import 'package:prove_it/features/monetization/data/party_store.dart';
+
+/// Step 1 of "Prove It!": every player secretly answers the same question.
+class QuestionScreen extends StatefulWidget {
+  const QuestionScreen({
+    super.key,
+    required this.players,
+    required this.judgeCount,
+    required this.isGerman,
+  });
+
+  final List<String> players;
+  final int judgeCount;
+  final bool isGerman;
+
+  @override
+  State<QuestionScreen> createState() => _QuestionScreenState();
+}
+
+class _QuestionScreenState extends State<QuestionScreen> {
+  final TextEditingController _answerController = TextEditingController();
+
+  final Map<String, String> _answers = {};
+
+  int _currentPlayerIndex = 0;
+  String _question = '';
+
+  bool _isReady = false;
+  bool _finished = false;
+  bool _isLoading = true;
+
+  String? _loadError;
+
+  bool get isGerman => widget.isGerman;
+
+  String _translate(String de, String en) => tr(isGerman, de, en);
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeRound();
+  }
+
+  // Eine noch unbenutzte Frage auswählen.
+  Future<void> _initializeRound() async {
+    try {
+      await PartyAds.showBetweenRounds();
+      if (!mounted) return;
+      final standardQuestions = QuestionBank.questions.length;
+      final totalQuestions =
+          standardQuestions +
+          (PartyStore.hasFriendsPack ? friendsQuestions.length : 0);
+
+      if (totalQuestions == 0 ||
+          QuestionBankEn.questions.length != standardQuestions) {
+        throw StateError(
+          'Die deutsche und englische Fragenbank '
+          'müssen gleich viele Fragen enthalten.',
+        );
+      }
+
+      final selectedIndex = await RoundDeck(StorageKeys.usedQuestions).draw(
+        List<int>.generate(totalQuestions, (index) => index),
+        (index) => index.toString(),
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        if (selectedIndex < standardQuestions) {
+          _question = (isGerman
+              ? QuestionBank.questions
+              : QuestionBankEn.questions)[selectedIndex];
+        } else {
+          final (de, en) = friendsQuestions[selectedIndex - standardQuestions];
+          _question = _translate(de, en);
+        }
+        _isLoading = false;
+        _loadError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _loadError = error.toString();
+      });
+    }
+  }
+
+  // Antwort speichern und an nächsten Spieler übergeben.
+  void _submitAnswer() {
+    if (_finished || !_isReady) return;
+
+    final answer = _answerController.text.trim();
+
+    if (answer.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _translate(
+              'Bitte gib zuerst eine Antwort ein.',
+              'Please enter an answer first.',
+            ),
+          ),
+          backgroundColor: ProveItColors.snackBar,
+        ),
+      );
+      return;
+    }
+
+    if (_currentPlayerIndex >= widget.players.length) {
+      return;
+    }
+
+    final player = widget.players[_currentPlayerIndex];
+
+    FocusManager.instance.primaryFocus?.unfocus();
+
+    setState(() {
+      _answers[player] = answer;
+      _answerController.clear();
+
+      if (_currentPlayerIndex < widget.players.length - 1) {
+        _currentPlayerIndex++;
+      } else {
+        _finished = true;
+      }
+      _isReady = false;
+    });
+  }
+
+  // Alle Antworten sind da: Judges auslosen.
+  void _revealJudges() {
+    if (_answers.length != widget.players.length) {
+      return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => RoleRevealScreen(
+          players: widget.players,
+          judgeCount: widget.judgeCount,
+          question: _question,
+          answers: Map<String, String>.from(_answers),
+          isGerman: isGerman,
+        ),
+      ),
+    );
+  }
+
+  // Fortschrittsanzeige.
+  Widget _progressHeader() {
+    final total = widget.players.length;
+    final completed = _answers.length;
+
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'PROVE IT!',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: ProveItColors.lightPurple,
+                letterSpacing: 1.2,
+              ),
+            ),
+            Text(
+              _finished
+                  ? _translate('ALLE FERTIG', 'ALL DONE')
+                  : _translate(
+                      'SPIELER ${_currentPlayerIndex + 1} / $total',
+                      'PLAYER ${_currentPlayerIndex + 1} / $total',
+                    ),
+              style: const TextStyle(
+                color: ProveItColors.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : completed / total,
+            minHeight: 7,
+            backgroundColor: ProveItColors.progressTrack,
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              ProveItColors.accent,
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            _translate(
+              '$completed von $total Antworten gespeichert',
+              '$completed of $total answers saved',
+            ),
+            style: const TextStyle(fontSize: 12, color: ProveItColors.muted),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // Das Handy wird an den nächsten Spieler übergeben.
+  Widget _handoffScreen(String player) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const ProveItIconBadge(
+          icon: Icons.phone_android_rounded,
+          size: 112,
+          bordered: false,
+        ),
+        const SizedBox(height: 28),
+        Text(
+          _translate('$player ist dran!', "It's $player's turn!"),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 15),
+        Text(
+          _translate(
+            'Gib das Handy an diese Person weiter.',
+            'Pass the phone to this player.',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 15, color: ProveItColors.muted),
+        ),
+        const SizedBox(height: 26),
+        ProveItCard(
+          child: Row(
+            children: [
+              const Icon(
+                Icons.visibility_off_rounded,
+                color: ProveItColors.accent,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  _translate(
+                    'Die Frage erscheint erst, wenn du bereit bist.',
+                    'The question will appear when you are ready.',
+                  ),
+                  style: const TextStyle(
+                    color: ProveItColors.lightPurple,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 30),
+        ProveItPrimaryButton(
+          label: _translate('ICH BIN BEREIT', "I'M READY"),
+          icon: Icons.visibility_rounded,
+          onPressed: () {
+            setState(() {
+              _isReady = true;
+            });
+          },
+        ),
+      ],
+    );
+  }
+
+  // Frage und geheime Antwort.
+  Widget _answerScreen(String player) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 15),
+        Text(
+          _translate('HALLO, $player!', 'HELLO, $player!'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w900,
+            color: ProveItColors.lightPurple,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          _translate(
+            'Beantworte die Frage so, wie du wirklich antworten würdest.',
+            'Answer the question the way you really would.',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: ProveItColors.muted, fontSize: 14),
+        ),
+        const SizedBox(height: 30),
+        ProveItCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _translate('DEINE FRAGE', 'YOUR QUESTION'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                  color: ProveItColors.accent,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(
+                _question,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                  height: 1.35,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
+        Text(
+          _translate('DEINE GEHEIME ANTWORT', 'YOUR SECRET ANSWER'),
+          style: const TextStyle(
+            color: ProveItColors.lightPurple,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.6,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _answerController,
+          minLines: 3,
+          maxLines: 5,
+          maxLength: 300,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          style: const TextStyle(fontSize: 17, color: Colors.white),
+          decoration: InputDecoration(
+            hintText: _translate(
+              'Schreibe deine Antwort ...',
+              'Write your answer ...',
+            ),
+            hintStyle: const TextStyle(color: ProveItColors.inputHint),
+            filled: true,
+            fillColor: ProveItColors.inputFill,
+            contentPadding: const EdgeInsets.all(18),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(17)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(color: ProveItColors.inputBorder),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(
+                color: ProveItColors.accent,
+                width: 2,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 15),
+        ProveItCard(
+          child: Row(
+            children: [
+              const Icon(
+                Icons.lock_outline_rounded,
+                color: ProveItColors.accent,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  _translate(
+                    'Deine Antwort bleibt geheim, bis alle fertig sind.',
+                    'Your answer stays secret until everyone is finished.',
+                  ),
+                  style: const TextStyle(
+                    color: ProveItColors.muted,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 25),
+        ProveItPrimaryButton(
+          label: _translate('ANTWORT BESTÄTIGEN', 'SUBMIT ANSWER'),
+          icon: Icons.check_circle_outline_rounded,
+          onPressed: _submitAnswer,
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+
+  // Abschluss der Antwortphase.
+  Widget _finishedScreen() {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        const ProveItIconBadge(
+          icon: Icons.check_circle_outline_rounded,
+          size: 112,
+          iconSize: 70,
+          iconColor: ProveItColors.accent,
+          bordered: false,
+        ),
+        const SizedBox(height: 28),
+        Text(
+          _translate('ALLE ANTWORTEN ABGEGEBEN!', 'ALL ANSWERS SUBMITTED!'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w900,
+            color: ProveItColors.lightPurple,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          _translate(
+            '${_answers.length} Antworten gespeichert',
+            '${_answers.length} answers saved',
+          ),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: ProveItColors.accent,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 24),
+        ProveItCard(
+          child: Column(
+            children: [
+              const Icon(
+                Icons.gavel_rounded,
+                size: 45,
+                color: ProveItColors.accent,
+              ),
+              const SizedBox(height: 15),
+              Text(
+                _translate(
+                  'Als Nächstes werden die Judges zufällig ausgelost.',
+                  'Next, the judges will be selected at random.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: ProveItColors.lightPurple,
+                  fontSize: 16,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 30),
+        ProveItPrimaryButton(
+          label: _translate('JUDGES AUSLOSEN', 'REVEAL JUDGES'),
+          icon: Icons.casino_rounded,
+          onPressed: _revealJudges,
+        ),
+      ],
+    );
+  }
+
+  @override
+  void dispose() {
+    _answerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: ProveItColors.background,
+        body: Center(
+          child: CircularProgressIndicator(color: ProveItColors.accent),
+        ),
+      );
+    }
+
+    if (_loadError != null) {
+      return Scaffold(
+        backgroundColor: ProveItColors.background,
+        appBar: AppBar(
+          title: const Text('PROVE IT!'),
+          backgroundColor: ProveItColors.background,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: ProveItColors.accent,
+                  size: 60,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  _translate(
+                    'Fragen konnten nicht geladen werden.',
+                    'Could not load questions.',
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _loadError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: ProveItColors.muted,
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final currentPlayer = _finished ? '' : widget.players[_currentPlayerIndex];
+
+    return ProveItRoundScaffold(
+      isGerman: isGerman,
+      resizeToAvoidBottomInset: true,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 15, 22, 10),
+            child: _progressHeader(),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(22, 15, 22, 30),
+              child: _finished
+                  ? _finishedScreen()
+                  : !_isReady
+                  ? _handoffScreen(currentPlayer)
+                  : _answerScreen(currentPlayer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
