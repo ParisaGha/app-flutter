@@ -36,11 +36,9 @@ Für Konten ohne echte E-Mail:
 
 ## Plus und Werbung
 
-- Testwerbung auf Android starten mit
-  `flutter run -d emulator-5554 --dart-define=ADMOB_TEST_ADS=true`.
-  Für die Online-Vorschau zusätzlich `--dart-define-from-file=define.firebase.json`
-  anhängen. Der Schalter gilt nur im Debug-Build und verwendet Googles
-  Demo-Anzeigen. In der Gratisversion kann nach jeder dritten abgeschlossenen
+- Im Debug-Build ist Google-Testwerbung beim normalen Start aktiviert.
+  Für einen Debug-Start ohne Testanzeigen könnt ihr den Schalter
+  `--dart-define=ADMOB_TEST_ADS=false` verwenden. In der Gratisversion kann nach jeder dritten abgeschlossenen
   Runde beim Start der nächsten eine Anzeige erscheinen. Zwischen zwei Anzeigen
   liegen mindestens zehn Minuten.
 - Die vier Store-Produkte für Monatsabo, Jahresabo, Werbefreiheit und

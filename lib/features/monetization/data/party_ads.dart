@@ -19,7 +19,7 @@ class PartyAds {
   static bool _consentChecked = false;
   static bool _initialized = false;
   static const _useTestAds =
-      kDebugMode && bool.fromEnvironment('ADMOB_TEST_ADS');
+      kDebugMode && bool.fromEnvironment('ADMOB_TEST_ADS', defaultValue: true);
   static final privacyRequired = ValueNotifier(false);
 
   static String get _unit => kIsWeb
