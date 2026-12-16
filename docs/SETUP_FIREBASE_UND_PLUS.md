@@ -13,7 +13,7 @@ E-Mail/Passwort, Firestore-Regeln und der Ergebnisindex sind bereits eingerichte
    öffnen und den Anbieter aktivieren.
 2. Firestore-Regeln und den Ergebnisindex mit
    `firebase deploy --only firestore --project prove-it-party-202611` veröffentlichen.
-3. `flutter run -d emulator-5554 --dart-define-from-file=define.firebase.json`
+3. `flutter run -d emulator-5554`
    startet Android mit dem gemeinsamen Projekt. Die Datei enthält die öffentlichen
    Firebase-App-Daten und liegt im Repository. Für ein anderes Firebase-Projekt
    die eigene App-Konfiguration in `define.local.json` verwenden. Diese Datei
@@ -25,7 +25,7 @@ Passwörter, Servicekonten und private Schlüssel gehören nicht in die Datei.
 
 ## Lokal vorführen
 
-`flutter run` ohne Konfiguration startet die bisherige lokale Spielvorschau.
+`flutter run --dart-define=PROVE_IT_OFFLINE=true` startet die lokale Spielvorschau auf Android.
 Für Konten ohne echte E-Mail:
 
 1. `firebase emulators:start --project demo-prove-it --only auth,firestore`

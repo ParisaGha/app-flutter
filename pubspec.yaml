@@ -73,6 +73,7 @@ flutter:
   #   - images/a_dot_burr.jpeg
   #   - images/a_dot_ham.jpeg
   assets:
+    - define.firebase.json
     - assets/prove_it_background.png
     - assets/imposter.png
     - assets/bomb.png

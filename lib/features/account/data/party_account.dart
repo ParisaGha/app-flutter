@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:prove_it/core/constants/storage_keys.dart';
 import 'package:prove_it/core/utils/round_id.dart';
 import 'package:prove_it/features/account/domain/account_models.dart';
@@ -37,18 +38,40 @@ class PartyAccount {
   static String? get userId => _client == null ? null : auth.currentUser?.uid;
 
   static Future<void> initialize() async {
+    if (const bool.fromEnvironment('PROVE_IT_OFFLINE')) return;
+
     final local = !kReleaseMode && _emulatorHost.isNotEmpty;
-    if (!local &&
-        [_project, _apiKey, _appId, _sender].any((value) => value.isEmpty)) {
-      return;
-    }
+    final hasOverride = [
+      _project,
+      _apiKey,
+      _appId,
+      _sender,
+    ].every((value) => value.isNotEmpty);
+    final useAndroidConfig =
+        !local &&
+        !hasOverride &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.android;
+    if (!local && !hasOverride && !useAndroidConfig) return;
+
+    final config = useAndroidConfig
+        ? jsonDecode(await rootBundle.loadString('define.firebase.json'))
+              as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final project = (config['FIREBASE_PROJECT_ID'] as String?) ?? _project;
     await Firebase.initializeApp(
       options: FirebaseOptions(
-        projectId: local ? 'demo-prove-it' : _project,
-        apiKey: local ? 'demo-api-key' : _apiKey,
-        appId: local ? '1:1234567890:android:demo' : _appId,
-        messagingSenderId: local ? '1234567890' : _sender,
-        authDomain: local ? null : '$_project.firebaseapp.com',
+        projectId: local ? 'demo-prove-it' : project,
+        apiKey: local
+            ? 'demo-api-key'
+            : (config['FIREBASE_API_KEY'] as String?) ?? _apiKey,
+        appId: local
+            ? '1:1234567890:android:demo'
+            : (config['FIREBASE_APP_ID'] as String?) ?? _appId,
+        messagingSenderId: local
+            ? '1234567890'
+            : (config['FIREBASE_MESSAGING_SENDER_ID'] as String?) ?? _sender,
+        authDomain: local ? null : '$project.firebaseapp.com',
       ),
     );
     _client = FirebaseFirestore.instance;

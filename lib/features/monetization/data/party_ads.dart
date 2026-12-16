@@ -119,6 +119,14 @@ class PartyAds {
     }
   }
 
+  static bool get testPreviewEnabled => _useTestAds && _unit.isNotEmpty;
+
+  static Future<bool> showTestPreview() async {
+    if (!testPreviewEnabled || PartyStore.removesAds) return false;
+    await _prepare();
+    return _showReadyAd();
+  }
+
   static Future<void> showBetweenRounds() async {
     if (_finishedRounds == 0 ||
         PartyStore.removesAds ||
@@ -133,30 +141,35 @@ class PartyAds {
         await preparation;
       }
     }
-    final ad = _ready;
-    if (ad == null || PartyStore.removesAds) return;
     if (_lastShown != null &&
         DateTime.now().difference(_lastShown!) < const Duration(minutes: 10)) {
       return;
     }
+    await _showReadyAd();
+  }
+
+  static Future<bool> _showReadyAd() async {
+    final ad = _ready;
+    if (ad == null || PartyStore.removesAds) return false;
     _ready = null;
-    final closed = Completer<void>();
+    final closed = Completer<bool>();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) => _lastShown = DateTime.now(),
       onAdDismissedFullScreenContent: (ad) {
         ad.dispose();
-        closed.complete();
+        closed.complete(true);
       },
       onAdFailedToShowFullScreenContent: (ad, _) {
         ad.dispose();
-        closed.complete();
+        closed.complete(false);
       },
     );
     try {
       await ad.show();
-      await closed.future;
+      return await closed.future;
     } catch (_) {
       await ad.dispose();
+      return false;
     }
   }
 
