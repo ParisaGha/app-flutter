@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'package:prove_it/core/theme/prove_it_colors.dart';
-import 'package:prove_it/features/monetization/data/party_ads.dart';
 import 'package:prove_it/features/settings/data/language_repository.dart';
 
 /// Language selection. The choice is saved by the app root.
@@ -78,26 +77,6 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
 
-            if (PartyAds.testPreviewEnabled) ...[
-              const SizedBox(height: 22),
-              FilledButton.icon(
-                icon: const Icon(Icons.ondemand_video_outlined),
-                label: Text(isGerman ? 'Testwerbung anzeigen' : 'Show test ad'),
-                onPressed: () async {
-                  final shown = await PartyAds.showTestPreview();
-                  if (!context.mounted || shown) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        isGerman
-                            ? 'Testanzeige gerade nicht verfügbar.'
-                            : 'Test ad is currently unavailable.',
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
             const SizedBox(height: 22),
 
             Row(
