@@ -105,7 +105,13 @@ class _BombScreenState extends State<BombScreen> {
     unawaited(_playExplosion());
   }
 
+  /// The sound is optional: no audio error may escape and disturb the round.
+  ///
+  /// Leaving the screen while the sound is still being prepared disposes the
+  /// player in [dispose]. `audioplayers` then reports "Stream closed before it
+  /// got prepared" as a plain [Exception], so every error is caught here.
   Future<void> _playExplosion() async {
+    if (!mounted) return;
     try {
       final player = _audio ??= AudioPlayer();
       await player.play(AssetSource('bomb_burst.wav'));
@@ -113,6 +119,8 @@ class _BombScreenState extends State<BombScreen> {
       debugPrint('Bomb sound unavailable: ${error.message}');
     } on MissingPluginException {
       debugPrint('Bomb audio plugin unavailable.');
+    } on Object catch (error) {
+      debugPrint('Bomb sound stopped: $error');
     }
   }
 

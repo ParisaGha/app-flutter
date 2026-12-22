@@ -19,7 +19,8 @@ Voraussetzungen: Flutter 3.47 (stable), Dart 3.13.
 
 ```bash
 flutter pub get
-flutter run                      # offline, ohne Konto
+flutter run -d emulator-5554      # Android mit Firebase
+flutter run --dart-define=PROVE_IT_OFFLINE=true  # lokal ohne Konto
 flutter test
 ```
 

@@ -97,19 +97,23 @@ class _PlusScreenState extends State<PlusScreen> {
                 ),
               );
             }
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final offer in packages)
-                  FilledButton(
-                    onPressed: _busy
-                        ? null
-                        : () => _purchase(() => PartyStore.buy(offer)),
-                    child: Text(
-                      '${offer.storeProduct.title} · ${_price(offer)}',
-                    ),
-                  ),
-              ],
+            return ValueListenableBuilder(
+              valueListenable: PartyStore.access,
+              builder: (_, _, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final offer in packages)
+                    if (!PartyStore.owns(offer.storeProduct.identifier))
+                      FilledButton(
+                        onPressed: _busy
+                            ? null
+                            : () => _purchase(() => PartyStore.buy(offer)),
+                        child: Text(
+                          '${offer.storeProduct.title} · ${_price(offer)}',
+                        ),
+                      ),
+                ],
+              ),
             );
           },
         ),

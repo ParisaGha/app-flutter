@@ -21,6 +21,14 @@ class PartyStore {
   static bool get hasFriendsPack =>
       hasPlus || access.value.contains(friendsPack);
 
+  /// Whether the user already has everything [productId] would unlock.
+  ///
+  /// Plus contains all other products, so nothing is left to buy with it.
+  static bool owns(String productId) =>
+      hasPlus ||
+      (productId.startsWith(adFree) && removesAds) ||
+      (productId.startsWith(friendsPack) && hasFriendsPack);
+
   static String get _key => kIsWeb
       ? ''
       : switch (defaultTargetPlatform) {

@@ -13,7 +13,7 @@ E-Mail/Passwort, Firestore-Regeln und der Ergebnisindex sind bereits eingerichte
    öffnen und den Anbieter aktivieren.
 2. Firestore-Regeln und den Ergebnisindex mit
    `firebase deploy --only firestore --project prove-it-party-202611` veröffentlichen.
-3. `flutter run -d emulator-5554 --dart-define-from-file=define.firebase.json`
+3. `flutter run -d emulator-5554`
    startet Android mit dem gemeinsamen Projekt. Die Datei enthält die öffentlichen
    Firebase-App-Daten und liegt im Repository. Für ein anderes Firebase-Projekt
    die eigene App-Konfiguration in `define.local.json` verwenden. Diese Datei
@@ -25,7 +25,7 @@ Passwörter, Servicekonten und private Schlüssel gehören nicht in die Datei.
 
 ## Lokal vorführen
 
-`flutter run` ohne Konfiguration startet die bisherige lokale Spielvorschau.
+`flutter run --dart-define=PROVE_IT_OFFLINE=true` startet die lokale Spielvorschau auf Android.
 Für Konten ohne echte E-Mail:
 
 1. `firebase emulators:start --project demo-prove-it --only auth,firestore`
@@ -36,18 +36,18 @@ Für Konten ohne echte E-Mail:
 
 ## Plus und Werbung
 
-- Testwerbung auf Android starten mit
-  `flutter run -d emulator-5554 --dart-define=ADMOB_TEST_ADS=true`.
-  Für die Online-Vorschau zusätzlich `--dart-define-from-file=define.firebase.json`
-  anhängen. Der Schalter gilt nur im Debug-Build und verwendet Googles
-  Demo-Anzeigen. In der Gratisversion kann nach jeder dritten abgeschlossenen
+- Im Debug-Build ist Google-Testwerbung beim normalen Start aktiviert.
+  Für einen Debug-Start ohne Testanzeigen könnt ihr den Schalter
+  `--dart-define=ADMOB_TEST_ADS=false` verwenden. In der Gratisversion kann nach jeder dritten abgeschlossenen
   Runde beim Start der nächsten eine Anzeige erscheinen. Zwischen zwei Anzeigen
   liegen mindestens zehn Minuten.
 - Die vier Store-Produkte für Monatsabo, Jahresabo, Werbefreiheit und
   „Freunde & Insider“ gehören ins aktuelle RevenueCat-Offering. Entitlements
   sind `plus`, `ad_free` und `friends_pack`. Die öffentlichen App-Schlüssel
   setzt ihr über `REVENUECAT_ANDROID_KEY` und `REVENUECAT_IOS_KEY`.
-- Für AdMob braucht Android die Gradle-Property `proveItAdmobAppId`, iOS den
+- Die Android-App-ID von AdMob (`ca-app-pub-9929196094195412~2381014384`) steht
+  als Standard in `android/app/build.gradle.kts`. Die Gradle-Property
+  `proveItAdmobAppId` überschreibt sie bei Bedarf. Für AdMob braucht iOS den
   Eintrag `GADApplicationIdentifier` in `ios/Runner/Info.plist` und die App
   die passenden `ADMOB_ANDROID_INTERSTITIAL` und `ADMOB_IOS_INTERSTITIAL`.
   Aktiviert die Datenschutznachrichten im AdMob-Projekt. Ohne Anzeigeneinheiten
