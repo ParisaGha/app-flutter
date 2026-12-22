@@ -312,8 +312,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           .title(widget.isGerman),
                                     ),
                                     subtitle: Text(
-                                      MaterialLocalizations.of(context)
-                                          .formatMediumDate(result.date),
+                                      _t(
+                                        '${result.date.day}.${result.date.month}.${result.date.year}',
+                                        MaterialLocalizations.of(context)
+                                            .formatMediumDate(result.date),
+                                      ),
                                     ),
                                     trailing: Text(
                                       result.won
